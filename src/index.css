@@ -8,37 +8,62 @@
   html {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     scroll-behavior: smooth;
+    background-color: #030014;
   }
   
   body {
+    background-color: #030014;
     @apply transition-colors duration-300;
+    overflow-x: hidden;
   }
 }
 
 @layer components {
   /* Premium Glassmorphism styling */
   .glass-card {
-    @apply bg-white/70 dark:bg-brand-dark/40 backdrop-blur-md border border-purple-100/50 dark:border-purple-950/20 shadow-xl shadow-purple-500/5 dark:shadow-black/20;
+    background: rgba(13, 10, 36, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(139, 92, 246, 0.15);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  }
+
+  .glass-card-hover {
+    @apply transition-all duration-300 hover:border-purple-500/30 hover:shadow-purple-500/5 hover:shadow-xl;
   }
   
   .glass-panel {
-    @apply bg-white/60 dark:bg-brand-dark/30 backdrop-blur-lg border border-purple-100/40 dark:border-purple-950/10 shadow-md;
+    background: rgba(13, 10, 36, 0.3);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(139, 92, 246, 0.1);
   }
 
   .glass-modal {
-    @apply bg-white/95 dark:bg-[#0b081e]/95 backdrop-blur-xl border border-purple-200/50 dark:border-purple-900/40 shadow-2xl;
+    background: rgba(11, 8, 30, 0.95);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
   }
   
   .glass-input {
-    @apply bg-purple-50/50 dark:bg-purple-950/20 border border-purple-100/50 dark:border-purple-900/30 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all duration-200;
+    background: rgba(25, 20, 56, 0.3);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    color: #e2e8f0;
+    @apply rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/40 focus:border-purple-400 transition-all duration-200;
   }
 
   .glass-button-primary {
-    @apply bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:via-purple-500 hover:to-pink-500 text-white font-semibold shadow-lg shadow-indigo-500/25 transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:transform-none;
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+    @apply text-white font-semibold shadow-lg shadow-purple-500/25 transition-all duration-300 hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:transform-none;
   }
 
   .glass-button-secondary {
-    @apply bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold border border-purple-100/30 dark:border-purple-900/30 shadow-md transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    @apply hover:bg-white/5 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98];
   }
 
   /* Custom Scrollbar */
@@ -47,10 +72,14 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    @apply bg-transparent;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-purple-300/50 dark:bg-purple-900/50 rounded-full hover:bg-purple-400/50 dark:hover:bg-purple-800/50;
+    background: rgba(139, 92, 246, 0.15);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(139, 92, 246, 0.3);
   }
 }
 
@@ -68,15 +97,121 @@
 
 /* Radial Glow Effects for Background */
 .glow-purple {
-  background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.12) 0%, transparent 60%);
+  background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.15) 0%, transparent 60%);
 }
 .glow-blue {
-  background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.12) 0%, transparent 60%);
+  background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.15) 0%, transparent 60%);
+}
+.glow-green {
+  background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.15) 0%, transparent 60%);
 }
 
-.dark .glow-purple {
-  background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.08) 0%, transparent 60%);
+/* Animations */
+@keyframes float {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
 }
-.dark .glow-blue {
-  background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 60%);
+
+@keyframes float-slow {
+  0% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(2deg);
+  }
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+}
+
+@keyframes spin-slow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-slow {
+  0%, 100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+  animation: spin-slow 20s linear infinite;
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 4s ease-in-out infinite;
+}
+
+/* Custom styled switch for Theme Toggle in Sidebar */
+.switch-toggle {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+}
+
+.switch-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider-toggle {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.1);
+  transition: .4s;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.slider-toggle:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+}
+
+input:checked + .slider-toggle {
+  background-color: #6366f1;
+  border-color: #818cf8;
+}
+
+input:checked + .slider-toggle:before {
+  transform: translateX(20px);
 }

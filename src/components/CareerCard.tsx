@@ -1,122 +1,153 @@
 import React from 'react';
-import { ArrowRight, IndianRupee, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, Brain, Database, Crosshair, BarChart3, Code, Globe, Layout, Server, Shield, Smartphone, Palette, Cloud, Infinity, Puzzle } from 'lucide-react';
 import type { Career } from '../data/careers';
-import { motion } from 'framer-motion';
 
 interface CareerCardProps {
+  index: number;
   career: Career;
   matchScore: number;
   userSkills: string[];
   onViewRoadmap: () => void;
 }
 
+// Maps career names to premium icons and color schemes matching the reference dashboard
+const getCareerStyles = (careerName: string) => {
+  const iconClass = "w-4 h-4";
+  
+  switch (careerName) {
+    case "Machine Learning Engineer":
+      return {
+        icon: <Brain className={`${iconClass} text-emerald-400`} />,
+        bg: "bg-emerald-500/10 border border-emerald-500/20"
+      };
+    case "Data Scientist":
+      return {
+        icon: <Database className={`${iconClass} text-blue-400`} />,
+        bg: "bg-blue-500/10 border border-blue-500/20"
+      };
+    case "AI Engineer":
+      return {
+        icon: <Crosshair className={`${iconClass} text-purple-400`} />,
+        bg: "bg-purple-500/10 border border-purple-500/20"
+      };
+    case "Data Analyst":
+      return {
+        icon: <BarChart3 className={`${iconClass} text-amber-400`} />,
+        bg: "bg-amber-500/10 border border-amber-500/20"
+      };
+    case "Software Engineer":
+      return {
+        icon: <Code className={`${iconClass} text-teal-450`} />,
+        bg: "bg-teal-500/10 border border-teal-500/20"
+      };
+    case "Cloud Engineer":
+      return {
+        icon: <Cloud className={`${iconClass} text-amber-400`} />,
+        bg: "bg-amber-500/10 border border-amber-500/20"
+      };
+    case "DevOps Engineer":
+      return {
+        icon: <Infinity className={`${iconClass} text-emerald-400`} />,
+        bg: "bg-emerald-500/10 border border-emerald-500/20"
+      };
+    case "Full Stack Developer":
+      return {
+        icon: <Globe className={`${iconClass} text-indigo-400`} />,
+        bg: "bg-indigo-500/10 border border-indigo-500/20"
+      };
+    case "Frontend Developer":
+      return {
+        icon: <Layout className={`${iconClass} text-emerald-450`} />,
+        bg: "bg-emerald-500/10 border border-emerald-500/20"
+      };
+    case "Backend Developer":
+      return {
+        icon: <Server className={`${iconClass} text-blue-400`} />,
+        bg: "bg-blue-500/10 border border-blue-500/20"
+      };
+    case "Cybersecurity Analyst":
+    case "Security Engineer":
+      return {
+        icon: <Shield className={`${iconClass} text-rose-450`} />,
+        bg: "bg-rose-500/10 border border-rose-500/20"
+      };
+    case "Mobile App Developer":
+      return {
+        icon: <Smartphone className={`${iconClass} text-blue-450`} />,
+        bg: "bg-blue-500/10 border border-blue-500/20"
+      };
+    case "UI/UX Designer":
+      return {
+        icon: <Palette className={`${iconClass} text-pink-400`} />,
+        bg: "bg-pink-500/10 border border-pink-500/20"
+      };
+    default:
+      return {
+        icon: <Puzzle className={`${iconClass} text-slate-450`} />,
+        bg: "bg-slate-500/10 border border-slate-500/20"
+      };
+  }
+};
+
+// Format salary ranges from "₹8-25 LPA" format
+const formatSalaryLPA = (range: string) => {
+  // Convert "₹8-25 LPA" or "₹8-25LPA" to "₹8 - 25 LPA" for spacing
+  return range.replace(/(\d+)\s*-\s*(\d+)/, '$1 - $2');
+};
+
 export const CareerCard: React.FC<CareerCardProps> = ({
+  index,
   career,
   matchScore,
-  userSkills,
   onViewRoadmap
 }) => {
-  const matchedSkills = career.skills.filter(skill => userSkills.includes(skill));
-  const missingSkills = career.skills.filter(skill => !userSkills.includes(skill));
-
-  // Determine border and accent based on match score
-  const getScoreColor = (score: number) => {
-    if (score >= 70) return "from-emerald-500 to-teal-600";
-    if (score >= 40) return "from-indigo-500 to-purple-600";
-    return "from-amber-500 to-orange-500";
-  };
-
-  const getScoreBg = (score: number) => {
-    if (score >= 70) return "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30";
-    if (score >= 40) return "bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30";
-    return "bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900/30";
-  };
+  const styles = getCareerStyles(career.career);
 
   return (
-    <motion.div
-      layout
-      whileHover={{ y: -6, transition: { duration: 0.2 } }}
-      className="glass-card rounded-3xl p-6 md:p-8 flex flex-col justify-between relative overflow-hidden transition-all duration-300 group"
+    <div
+      onClick={onViewRoadmap}
+      className="flex items-center justify-between p-3.5 rounded-xl border border-purple-950/20 bg-[#0d0a28]/40 hover:border-purple-500/30 hover:bg-[#110e35]/50 transition-all duration-300 group cursor-pointer"
     >
-      {/* Top Background Glow Effect */}
-      <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-all duration-300" />
-      
-      <div>
-        {/* Header: Title and Match Score */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 tracking-tight group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+      {/* Index Number & Icon & Info */}
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        {/* Index number */}
+        <span className="text-xs font-semibold text-slate-500/80 w-4 text-center">
+          {index}
+        </span>
+
+        {/* Squircle career badge */}
+        <div className={`p-2 rounded-xl flex-shrink-0 ${styles.bg}`}>
+          {styles.icon}
+        </div>
+
+        {/* Title, percentage & progress bar */}
+        <div className="flex-1 min-w-0 pr-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-bold text-slate-100 group-hover:text-white truncate">
               {career.career}
-            </h3>
-            
-            {/* Salary badge */}
-            <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400 mt-2 text-sm font-semibold">
-              <IndianRupee className="w-4 h-4 text-emerald-500" />
-              <span>{career.salary_range}</span>
-            </div>
+            </span>
+            <span className="text-[10px] font-bold text-emerald-400 flex-shrink-0">
+              {matchScore}% Match
+            </span>
           </div>
 
-          <div className={`px-3 py-1.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 ${getScoreBg(matchScore)}`}>
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Match Score: {matchScore}%</span>
-          </div>
-        </div>
-
-        {/* Match Score Progress Bar */}
-        <div className="w-full bg-slate-100 dark:bg-purple-950/20 h-2 rounded-full mt-4 overflow-hidden">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${matchScore}%` }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-            className={`h-full bg-gradient-to-r ${getScoreColor(matchScore)}`}
-          />
-        </div>
-
-        {/* Description */}
-        <p className="text-slate-600 dark:text-slate-350 text-sm leading-relaxed mt-4">
-          {career.description}
-        </p>
-
-        {/* Skills display */}
-        <div className="mt-5 flex flex-col gap-2">
-          <span className="text-xs font-semibold text-slate-400 dark:text-slate-550 uppercase tracking-wider">
-            Required Skills
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {/* Matched skills */}
-            {matchedSkills.map(skill => (
-              <span
-                key={`matched-${skill}`}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/10 border border-emerald-300/30 dark:border-emerald-950/50 text-emerald-700 dark:text-emerald-400"
-              >
-                <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
-                {skill}
-              </span>
-            ))}
-            
-            {/* Missing skills */}
-            {missingSkills.map(skill => (
-              <span
-                key={`missing-${skill}`}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-purple-950/10 border border-dashed border-slate-200 dark:border-purple-950/40 text-slate-450 dark:text-slate-500"
-              >
-                {skill}
-              </span>
-            ))}
+          {/* Mini progress bar */}
+          <div className="w-full bg-[#16123c] h-1.5 rounded-full mt-1.5 overflow-hidden">
+            <div
+              style={{ width: `${matchScore}%` }}
+              className="h-full bg-gradient-to-r from-emerald-400 via-teal-400 to-indigo-500 rounded-full transition-all duration-500"
+            />
           </div>
         </div>
       </div>
 
-      {/* Footer: View Roadmap Button */}
-      <div className="mt-6 pt-4 border-t border-purple-100/30 dark:border-purple-950/10 flex items-center justify-end">
-        <button
-          onClick={onViewRoadmap}
-          className="flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors group/btn"
-        >
-          <span>View Roadmap</span>
-          <ArrowRight className="w-4 h-4 transform group-hover/btn:translate-x-1 transition-transform" />
-        </button>
+      {/* Salary & Chevron */}
+      <div className="flex items-center gap-2 flex-shrink-0">
+        <span className="text-xs font-bold text-slate-400/90 whitespace-nowrap">
+          {formatSalaryLPA(career.salary_range)}
+        </span>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-slate-300 transition-colors" />
       </div>
-    </motion.div>
+    </div>
   );
 };
