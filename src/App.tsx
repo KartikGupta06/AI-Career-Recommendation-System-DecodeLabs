@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { SkillSelector } from './components/SkillSelector';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { CareerCard } from './components/CareerCard';
@@ -9,18 +9,11 @@ import type { Career } from './data/careers';
 import { 
   Compass, Download, LayoutDashboard, UserCheck, 
   Sparkles, GitMerge, BarChart3, Heart, Settings, 
-  Play, Moon, Sun, ArrowRight, ChevronDown
+  Play, ArrowRight, ChevronDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 function App() {
-  // Theme state: default to dark to match the screenshot
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('theme');
-    if (saved) return saved === 'dark';
-    return true; // default to dark
-  });
-
   // Pre-populate selection to exactly match the 3 selected tags in the mockup:
   // "Python", "SQL", "Machine Learning"
   const [selectedSkills, setSelectedSkills] = useState<string[]>(['Python', 'SQL', 'Machine Learning']);
@@ -32,17 +25,89 @@ function App() {
   // Explanation state for "How It Works"
   const [showHowItWorks, setShowHowItWorks] = useState<boolean>(false);
 
-  // Sync theme class to html element
+  // Compass rotation, proximity glow, and global cursor glow refs
+  const needleRef = useRef<SVGSVGElement>(null);
+  const compassContainerRef = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+  const globalGlowRef = useRef<HTMLDivElement>(null);
+
+  // Sync dark theme class permanently to html element
   useEffect(() => {
     const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      root.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  }, [darkMode]);
+    root.classList.add('dark');
+    localStorage.setItem('theme', 'dark');
+  }, []);
+
+  // Window-wide cursor tracking for smooth compass needle rotation, proximity glow, and global background glow
+  useEffect(() => {
+    const mousePos = { x: 0, y: 0 };
+    const currentAngle = { val: 25 }; // starts at 25deg as per mockup
+    const globalGlowPos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    const currentGlowPos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    let animationFrameId: number;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      mousePos.x = e.clientX;
+      mousePos.y = e.clientY;
+      globalGlowPos.x = e.clientX;
+      globalGlowPos.y = e.clientY;
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+
+    const updateCompass = () => {
+      // 1. Update Compass pointer and proximity dial glow
+      if (needleRef.current && compassContainerRef.current) {
+        const rect = compassContainerRef.current.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        // Calculate target angle pointing to the cursor
+        const targetRad = Math.atan2(mousePos.y - centerY, mousePos.x - centerX);
+        const targetAngleDeg = targetRad * (180 / Math.PI);
+
+        // SVG needle top points vertically up (-90 deg), add 90 to align
+        const targetAngleVal = targetAngleDeg + 90;
+
+        // Shortest path interpolation to avoid wrap-around 360 spin
+        let diff = targetAngleVal - currentAngle.val;
+        diff = ((diff + 180) % 360) - 180;
+        
+        currentAngle.val += diff * 0.08;
+
+        needleRef.current.style.transform = `rotate(${currentAngle.val}deg)`;
+
+        // Adjust compass glow scale and opacity based on mouse distance
+        if (glowRef.current) {
+          const distance = Math.hypot(mousePos.x - centerX, mousePos.y - centerY);
+          const maxGlowDistance = 600;
+          const opacityVal = Math.max(0.1, Math.min(0.65, 1 - distance / maxGlowDistance));
+          glowRef.current.style.opacity = opacityVal.toString();
+          
+          const scaleVal = 1 + Math.max(0, 0.12 * (1 - distance / maxGlowDistance));
+          glowRef.current.style.transform = `scale(${scaleVal})`;
+        }
+      }
+
+      // 2. Update Global Cursor ambient background glow
+      if (globalGlowRef.current) {
+        currentGlowPos.x += (globalGlowPos.x - currentGlowPos.x) * 0.08;
+        currentGlowPos.y += (globalGlowPos.y - currentGlowPos.y) * 0.08;
+        
+        globalGlowRef.current.style.transform = `translate3d(${currentGlowPos.x}px, ${currentGlowPos.y}px, 0) translate(-50%, -50%)`;
+        globalGlowRef.current.style.opacity = '1';
+      }
+
+      animationFrameId = requestAnimationFrame(updateCompass);
+    };
+
+    animationFrameId = requestAnimationFrame(updateCompass);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, []);
 
   // Compute recommendations using useMemo for performance
   const { recommendations, analytics } = useMemo(() => {
@@ -58,7 +123,6 @@ function App() {
     downloadReport(selectedSkills, recommendations);
   };
 
-
   const scrollToSkills = () => {
     const element = document.getElementById('skills-section');
     if (element) {
@@ -67,19 +131,42 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#030014] text-slate-100 font-sans selection:bg-purple-500/30 relative">
+    <div className="min-h-screen flex bg-[#030014] text-slate-100 font-sans selection:bg-purple-500/30 relative overflow-hidden">
       
+      {/* Global Cursor-Following Ambient Glow (Extremely subtle, 0.05 opacity, 300px size, high blur) */}
+      <div 
+        ref={globalGlowRef} 
+        className="fixed pointer-events-none z-0 rounded-full w-[300px] h-[300px] opacity-0 transition-opacity duration-700 pointer-events-none" 
+        style={{ 
+          background: 'radial-gradient(circle, rgba(139, 92, 246, 0.06) 0%, rgba(59, 130, 246, 0.04) 50%, transparent 100%)', 
+          filter: 'blur(90px)' 
+        }} 
+      />
+
       {/* Dynamic Background Glow Elements */}
       <div className="absolute top-[5%] left-[20%] w-[50vw] h-[50vw] rounded-full blur-[130px] glow-purple pointer-events-none z-0" />
       <div className="absolute bottom-[10%] right-[5%] w-[50vw] h-[50vw] rounded-full blur-[130px] glow-blue pointer-events-none z-0" />
 
       {/* LEFT SIDEBAR PANEL */}
-      <aside className="w-68 flex-shrink-0 bg-[#07051a]/90 border-r border-purple-950/40 h-screen sticky top-0 hidden md:flex flex-col justify-between p-5 z-20 overflow-y-auto">
+      <aside className="w-56 flex-shrink-0 bg-[#07051a]/90 border-r border-purple-950/40 h-screen sticky top-0 hidden md:flex flex-col justify-between p-5 z-20 overflow-y-auto">
         <div className="space-y-6">
           {/* Brand Logo & Subtitle */}
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-tr from-indigo-500 via-purple-600 to-pink-500 p-2.5 rounded-xl text-white shadow-lg shadow-purple-500/25">
-              <Compass className="w-5 h-5 animate-float" style={{ transform: 'rotate(45deg)' }} />
+          <div className="flex items-center gap-3 select-none pointer-events-none">
+            <div className="bg-gradient-to-tr from-indigo-500 via-purple-600 to-pink-500 p-2 rounded-xl text-white shadow-lg shadow-purple-500/25">
+              <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Precision Target + Compass Hybrid Symbol */}
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" className="opacity-30" />
+                <circle cx="12" cy="12" r="7.5" stroke="currentColor" strokeWidth="1.5" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                <path d="M12 2V5M12 19V22M2 12H5M19 12H22" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <path d="M12 8L13.8 12L12 16L10.2 12L12 8Z" fill="url(#logo-grad)" />
+                <defs>
+                  <linearGradient id="logo-grad" x1="12" y1="8" x2="12" y2="16" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#ec4899" />
+                    <stop offset="100%" stopColor="#8b5cf6" />
+                  </linearGradient>
+                </defs>
+              </svg>
             </div>
             <div>
               <h1 className="text-sm font-extrabold text-white tracking-tight leading-none">
@@ -129,31 +216,77 @@ function App() {
 
         {/* Bottom Section */}
         <div className="space-y-4 pt-4 border-t border-purple-950/30">
-          {/* AI Engine Glowing Orb Card */}
+          {/* AI Engine Glowing Vector Space Card */}
           <div className="p-4 rounded-2xl bg-[#0c0828]/60 border border-purple-500/15 flex flex-col items-center text-center">
             <span className="text-[10px] font-bold text-white tracking-wide">
               AI Recommendation Engine
             </span>
             
-            {/* Animated Sphere Graphic */}
+            {/* Animated Vector Matching System Graphic */}
             <div className="w-full h-24 relative flex items-center justify-center overflow-hidden my-3 bg-[#0d092d]/50 rounded-xl border border-purple-950/20">
-              {/* Central glowing core */}
-              <div className="w-7 h-7 rounded-full bg-purple-500 blur-sm animate-pulse-slow shadow-[0_0_20px_6px_rgba(168,85,247,0.7)] z-10" />
+              {/* Central glowing coordinate core */}
+              <div className="w-6 h-6 rounded-full bg-indigo-500/10 border border-indigo-500/30 blur-[2px] absolute flex items-center justify-center pointer-events-none">
+                <div className="w-2.5 h-2.5 rounded-full bg-purple-500 animate-pulse shadow-[0_0_12px_4px_rgba(168,85,247,0.7)]" />
+              </div>
               
-              {/* Outer rotating orbit rings */}
-              <svg className="absolute w-20 h-20 text-indigo-500/40 animate-spin-slow" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="40" stroke="currentColor" strokeWidth="1" fill="none" strokeDasharray="4 6" />
-                <circle cx="50" cy="50" r="28" stroke="currentColor" strokeWidth="0.75" fill="none" strokeDasharray="3 3" />
-                <circle cx="90" cy="50" r="3" fill="#ec4899" />
-                <circle cx="22" cy="78" r="2" fill="#3b82f6" />
+              {/* SVG containing coordinates, vectors, orbits and animated flows */}
+              <svg className="absolute inset-0 w-full h-full text-indigo-500/40 pointer-events-none" viewBox="0 0 100 100">
+                {/* Defs for gradients */}
+                <defs>
+                  <linearGradient id="flow-green" x1="50%" y1="50%" x2="30%" y2="25%">
+                    <stop offset="0%" stopColor="#818cf8" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#10b981" stopOpacity="1" />
+                  </linearGradient>
+                  <linearGradient id="flow-blue" x1="50%" y1="50%" x2="74%" y2="34%">
+                    <stop offset="0%" stopColor="#a855f7" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="1" />
+                  </linearGradient>
+                  <linearGradient id="flow-pink" x1="50%" y1="50%" x2="50%" y2="78%">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#ec4899" stopOpacity="1" />
+                  </linearGradient>
+                </defs>
+
+                {/* Isometric Coordinate Axis lines */}
+                <line x1="50" y1="48" x2="16" y2="60" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" strokeDasharray="2 2" />
+                <line x1="50" y1="48" x2="84" y2="60" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" strokeDasharray="2 2" />
+                <line x1="50" y1="48" x2="50" y2="12" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" strokeDasharray="2 2" />
+
+                {/* Concentric orbital rings */}
+                <ellipse cx="50" cy="48" rx="42" ry="16" stroke="rgba(168,85,247,0.12)" strokeWidth="0.75" fill="none" transform="rotate(-15, 50, 48)" />
+                <ellipse cx="50" cy="48" rx="32" ry="12" stroke="rgba(59,130,246,0.15)" strokeWidth="0.75" fill="none" transform="rotate(20, 50, 48)" />
+                <ellipse cx="50" cy="48" rx="22" ry="8" stroke="rgba(236,72,153,0.1)" strokeWidth="0.5" fill="none" transform="rotate(-40, 50, 48)" />
+
+                {/* Vector Connection Lines */}
+                <line x1="50" y1="48" x2="30" y2="25" stroke="rgba(16,185,129,0.3)" strokeWidth="1" />
+                <line x1="50" y1="48" x2="74" y2="34" stroke="rgba(59,130,246,0.3)" strokeWidth="1" />
+                <line x1="50" y1="48" x2="50" y2="78" stroke="rgba(236,72,153,0.3)" strokeWidth="1" />
+
+                {/* Flowing data particles along vectors (TF-IDF flow indicators) */}
+                <path d="M 50,48 L 30,25" stroke="url(#flow-green)" strokeWidth="1.5" strokeDasharray="6 14" className="animate-flow" />
+                <path d="M 50,48 L 74,34" stroke="url(#flow-blue)" strokeWidth="1.5" strokeDasharray="8 18" className="animate-flow" style={{ animationDuration: '2.5s' }} />
+                <path d="M 50,48 L 50,78" stroke="url(#flow-pink)" strokeWidth="1.5" strokeDasharray="5 12" className="animate-flow" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+
+                {/* Glowing target nodes (Cosine Similarity nodes) */}
+                <circle cx="30" cy="25" r="2.5" fill="#10b981" />
+                <circle cx="30" cy="25" r="5" stroke="#10b981" strokeWidth="0.5" fill="none" className="animate-ping" style={{ animationDuration: '3s' }} />
+                
+                <circle cx="74" cy="34" r="2.5" fill="#3b82f6" />
+                <circle cx="74" cy="34" r="5" stroke="#3b82f6" strokeWidth="0.5" fill="none" className="animate-ping" style={{ animationDuration: '2.5s' }} />
+
+                <circle cx="50" cy="78" r="2.5" fill="#ec4899" />
+                <circle cx="50" cy="78" r="5" stroke="#ec4899" strokeWidth="0.5" fill="none" className="animate-ping" style={{ animationDuration: '2s' }} />
+
+                {/* Ambient floating vector particles */}
+                <circle cx="20" cy="40" r="1" fill="#818cf8" className="animate-pulse" />
+                <circle cx="80" cy="22" r="1.2" fill="#a855f7" className="animate-pulse" style={{ animationDelay: '1s' }} />
+                <circle cx="65" cy="70" r="1" fill="#ec4899" className="animate-pulse" style={{ animationDelay: '0.5s' }} />
+                <circle cx="35" cy="62" r="1" fill="#10b981" className="animate-pulse" style={{ animationDelay: '1.5s' }} />
               </svg>
-              
-              {/* Inner fast rotating ring */}
-              <svg className="absolute w-16 h-16 text-pink-500/30 animate-spin-slow" style={{ animationDirection: 'reverse', animationDuration: '8s' }} viewBox="0 0 100 100">
-                <ellipse cx="50" cy="50" rx="35" ry="12" stroke="currentColor" strokeWidth="0.75" fill="none" style={{ transform: 'rotate(30deg)', transformOrigin: 'center' }} />
-                <ellipse cx="50" cy="50" rx="35" ry="12" stroke="currentColor" strokeWidth="0.75" fill="none" style={{ transform: 'rotate(-30deg)', transformOrigin: 'center' }} />
-                <circle cx="15" cy="50" r="2" fill="#10b981" />
-              </svg>
+
+              {/* Extra fast rotating loop overlay for visual depth */}
+              <div className="absolute w-20 h-20 border border-indigo-500/10 rounded-full animate-spin-slow pointer-events-none" style={{ animationDuration: '5s', borderStyle: 'dashed' }} />
+              <div className="absolute w-12 h-12 border border-pink-500/10 rounded-full animate-spin-slow pointer-events-none" style={{ animationDuration: '3s', animationDirection: 'reverse', borderStyle: 'dotted' }} />
             </div>
 
             <p className="text-[10px] font-semibold text-slate-400 leading-relaxed mb-3">
@@ -167,22 +300,6 @@ function App() {
               Learn More
             </button>
           </div>
-
-          {/* Dark Mode Switcher */}
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2 text-slate-300">
-              <Sun className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs font-bold">Dark Mode</span>
-            </div>
-            <label className="switch-toggle">
-              <input 
-                type="checkbox" 
-                checked={darkMode} 
-                onChange={() => setDarkMode(!darkMode)} 
-              />
-              <span className="slider-toggle"></span>
-            </label>
-          </div>
         </div>
       </aside>
 
@@ -191,13 +308,6 @@ function App() {
         
         {/* TOP PROFILE HEADER */}
         <header className="h-14 border-b border-purple-950/10 flex items-center justify-end px-6 sm:px-8 gap-4 bg-transparent">
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2.5 rounded-xl border border-purple-950/20 bg-purple-950/10 text-purple-400/80 hover:text-purple-300 hover:scale-105 active:scale-95 transition-all"
-            aria-label="Toggle theme"
-          >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
           
           <div className="flex items-center gap-2 bg-[#0c0828]/50 border border-purple-950/20 px-3.5 py-1.5 rounded-full cursor-pointer hover:bg-purple-950/15 transition-all group">
             <div className="w-6 h-6 rounded-full bg-purple-600/30 border border-purple-500/40 text-purple-300 flex items-center justify-center font-bold text-xs">
@@ -252,29 +362,37 @@ function App() {
             {/* Hero Right Compass Animation Graphic */}
             <div className="lg:col-span-2 relative h-[250px] w-full flex items-center justify-center overflow-visible">
               
-              {/* Compass Dial Outer Circles */}
-              <div className="absolute w-56 h-56 rounded-full bg-gradient-to-tr from-purple-600/10 to-indigo-600/10 blur-xl animate-pulse-slow pointer-events-none" />
+              {/* Compass Dial Outer Circles (Proximity ambient glow only, no outlines) */}
+              <div ref={glowRef} className="absolute w-56 h-56 rounded-full bg-gradient-to-tr from-purple-600/15 to-indigo-600/15 blur-xl pointer-events-none transition-all duration-300 select-none outline-none border-none" style={{ opacity: 0.3 }} />
               
-              <svg className="absolute w-52 h-52 text-indigo-500/20 animate-spin-slow pointer-events-none" viewBox="0 0 100 100">
+              {/* Concentric rotating outer rings (Dashed/dotted only, solid outlines removed to prevent hover circles) */}
+              <svg className="absolute w-52 h-52 text-indigo-500/20 animate-spin-slow pointer-events-none select-none outline-none border-none" viewBox="0 0 100 100">
                 <circle cx="50" cy="50" r="48" stroke="currentColor" strokeWidth="0.5" fill="none" strokeDasharray="3 6" />
-                <circle cx="50" cy="50" r="38" stroke="currentColor" strokeWidth="0.5" fill="none" />
+                {/* Solid inner outline removed to prevent hover circles outline bugs */}
+                <circle cx="50" cy="50" r="38" stroke="currentColor" strokeWidth="0.5" fill="none" strokeDasharray="1 5" />
                 {/* Node dots */}
                 <circle cx="50" cy="2" r="1.5" fill="#a855f7" />
                 <circle cx="98" cy="50" r="1.5" fill="#3b82f6" />
                 <circle cx="50" cy="98" r="1.5" fill="#10b981" />
                 <circle cx="2" cy="50" r="1.5" fill="#f59e0b" />
               </svg>
+              
+              <svg className="absolute w-44 h-44 text-purple-500/15 animate-spin-slow pointer-events-none select-none outline-none border-none" style={{ animationDirection: 'reverse', animationDuration: '28s' }} viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="44" stroke="currentColor" strokeWidth="0.5" fill="none" strokeDasharray="4 8" />
+                {/* Solid inner outline removed to prevent hover circles outline bugs */}
+                <circle cx="50" cy="50" r="34" stroke="currentColor" strokeWidth="0.3" fill="none" strokeDasharray="1 4" />
+              </svg>
 
               {/* 3D Stylized Compass Center Dial */}
-              <div className="relative w-40 h-40 rounded-full bg-gradient-to-b from-[#1b154b] to-[#0c0828] border border-purple-500/20 shadow-2xl flex items-center justify-center animate-float pointer-events-none">
+              <div ref={compassContainerRef} className="relative w-40 h-40 rounded-full bg-gradient-to-b from-[#1b154b] to-[#0c0828] border border-purple-500/20 shadow-2xl flex items-center justify-center animate-float pointer-events-none">
                 {/* Compass details */}
                 <div className="absolute inset-2 rounded-full border border-purple-500/10 flex items-center justify-center">
                   <div className="w-full h-full border-t border-b border-purple-500/10 rounded-full rotate-45" />
                   <div className="w-full h-full border-l border-r border-purple-500/10 rounded-full rotate-45" />
                 </div>
                 
-                {/* 3D Needle rendering */}
-                <svg className="w-32 h-32 text-indigo-400 drop-shadow-[0_4px_16px_rgba(99,102,241,0.5)]" viewBox="0 0 100 100" style={{ transform: 'rotate(25deg)' }}>
+                {/* 3D Needle rendering (Controlled by ref via requestAnimationFrame) */}
+                <svg ref={needleRef} className="w-32 h-32 text-indigo-400 drop-shadow-[0_4px_16px_rgba(99,102,241,0.5)] transition-transform duration-100 ease-out" viewBox="0 0 100 100" style={{ transform: 'rotate(25deg)' }}>
                   {/* Top needle pointer (Blue) */}
                   <polygon points="50,15 57,50 50,45" fill="#3b82f6" />
                   <polygon points="50,15 43,50 50,45" fill="#60a5fa" />
